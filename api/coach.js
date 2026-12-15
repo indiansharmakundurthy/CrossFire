@@ -13,7 +13,7 @@ module.exports = async (req, res) => {
   const input = JSON.stringify(data || {});
   if (req.method !== 'POST' || !PROMPTS[mode] || input.length > 9000) return res.status(400).json({ error: 'bad request' });
   if (!process.env.GROQ_API_KEY) return res.status(500).json({ error: 'no key' });
-  const model = process.env.GROQ_MODEL || 'llama-3.3-70b-versatile';
+const model = process.env.GROQ_MODEL || 'openai/gpt-oss-20b';
   try {
     const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
