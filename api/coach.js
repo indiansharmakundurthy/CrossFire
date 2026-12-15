@@ -27,8 +27,7 @@ module.exports = async (req, res) => {
         ]
       })
     });
-    if (!r.ok) return res.status(502).json({ error: 'ai ' + r.status });
-    const j = await r.json();
+if (!r.ok) return res.status(502).json({ error: 'ai ' + r.status, detail: (await r.text()).slice(0, 300) });    const j = await r.json();
     res.status(200).json(JSON.parse(j.choices[0].message.content));
   } catch (e) { res.status(502).json({ error: 'ai failed' }); }
 };
