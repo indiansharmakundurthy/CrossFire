@@ -1,0 +1,101 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="CrossFire: a mock interview that challenges your answers."><title>Interview · CrossFire</title><link rel="stylesheet" href="style.css"></head><body><header><a class="logo" href="index.html">🎯 CrossFire</a><nav aria-label="Main"><a href="index.html">Home</a><a href="register.html">Register</a><a href="app.html" class=on>Interview</a><a href="progress.html">Progress</a><a href="about.html">How it works</a></nav></header><main><nav id="nav"></nav><div id="app"></div><small>Practice tool only. The score is not a prediction of getting a job. AI mode sends your text to Google Gemini, which may use free-tier data to improve its products; don't enter private details. Video stays in your browser.</small></main>
+<script>
+const $=s=>document.querySelector(s), app=$('#app'), SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const STEPS=['Tell us','Prepare','Interview','Results','Improve'];
+let S={};try{S={role:JSON.parse(localStorage.cfUser||'{}').role}}catch{}
+let  plan, results=[], stream, rec, recorder, listening=false, timer, offline=false, clips=[];
+function show(step,html){clearInterval(timer);speechSynthesis.cancel();$('#nav').innerHTML=STEPS.map((s,i)=>`<b class="${i==step?'on':''}">${i+1}. ${s}</b>`).join('');app.innerHTML=html;scrollTo(0,0)}
+async function ai(mode,data){const r=await fetch('/api/coach',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode,data})});if(!r.ok)throw Error();return r.json()}
+
+function home(){const f=(id,l,ph,big)=>`<label for="${id}">${l}</label>`+(big?`<textarea id="${id}" rows="3" maxlength="${big}" placeholder="${ph}">`+esc(S[id]||'')+'</textarea>':`<input id="${id}" maxlength="150" placeholder="${ph}" value="${esc(S[id]||'')}">`);
+show(0,`<h1>Face the <span>CrossFire</span><br>before the real interview.</h1><p>Answer on camera, get challenged on your own words, and see yourself improve.</p><div class="card">
+${f('role','Role you are preparing for *','Java developer intern')}${f('company','Company or company type','Product startup')}
+${f('about','Explain your interview *','What is it for, and what worries you?',1500)}<button class="s" id="say">🎙 Speak instead</button>
+${f('skills','Skills','Java, SQL, data structures')}${f('projects','Your projects','What you built and your part in it',1500)}${f('jd','Job description (optional)','Paste it here',2000)}
+<label for="level">Difficulty</label><select id="level"><option>Easy</option><option selected>Medium</option><option>Hard</option></select>
+<button id="go">Build my interview →</button></div>`);
+$('#level').value=S.level||'Medium';
+$('#say').onclick=e=>{if(listening){stopMic();e.target.textContent='🎙 Speak instead'}else if(startMic($('#about')))e.target.textContent='⏹ Stop'};
+$('#go').onclick=async e=>{stopMic();['role','company','about','skills','projects','jd','level'].forEach(k=>S[k]=$('#'+k).value.trim());
+ if(!S.role||!S.about)return alert('Please fill in the role and explain your interview.');
+ e.target.disabled=true;e.target.textContent='Preparing…';
+ try{plan=await ai('plan',S);if(!plan.questions?.length)throw 0;offline=false}catch{plan=backup();offline=true}prepare()}}
+
+function backup(){const s=(S.skills||'programming').split(',').map(x=>x.trim()).filter(Boolean),a=s[0]||'programming',b=s[1]||'databases';
+const q=(type,q,hint)=>({type,q,hint});return{topics:[a,b,'Your main project','Data structures','Teamwork'],questions:[
+q('Intro',`Tell me about yourself and why you want to be a ${S.role}.`,'Present, past, then why this role.'),
+q('Technical',`Explain a core concept in ${a} with an example.`,'Define it, give an example, say when to use it.'),
+q('Technical',`Where have you used ${b}, and what problem did it solve?`,'Problem, choice, result.'),
+q('Project','Walk me through your best project and your own part in it.','Goal, your work, outcome.'),
+q('Project','What was the hardest bug or problem, and how did you solve it?','Symptom, investigation, fix, lesson.'),
+q('HR','Tell me about a time you worked through a disagreement in a team.','Situation, action, result.')]}}
+
+const note=()=>offline?'<div class="card">⚠ AI is unavailable, so this uses <b>backup mode</b>: fixed questions and rough scoring based on length and keywords. It cannot check correctness.</div>':'';
+function prepare(){show(1,`<h1>Your game plan</h1>${note()}<div class="card"><b>Revise these:</b> ${(plan.topics||[]).map(esc).join(' · ')}</div>
+<div class="grid">${plan.questions.map(q=>`<div class="card"><small>${esc(q.type)}</small><p><b>${esc(q.q)}</b></p><details><summary>How to answer</summary>${esc(q.hint)}</details></div>`).join('')}</div>
+<button id="go">📹 Start live interview</button><button class="s" id="back">Edit details</button>`);$('#go').onclick=interview;$('#back').onclick=home}
+
+function startMic(box){if(!SR){alert('Voice typing needs Chrome or Edge. You can type instead.');return false}
+let base=box.value?box.value+' ':'';rec=new SR();rec.lang='en-IN';rec.continuous=true;rec.interimResults=true;listening=true;
+rec.onresult=e=>{let t='';for(const r of e.results)t+=r[0].transcript+' ';box.value=base+t.trim()};
+rec.onerror=e=>{if(['not-allowed','audio-capture','network'].includes(e.error)){listening=false;alert('Mic problem: '+e.error+'. You can type your answer.')}};
+rec.onend=()=>{if(listening){base=box.value?box.value+' ':'';rec.start()}};rec.start();return true}
+function stopMic(){listening=false;rec&&rec.stop()}
+
+async function interview(){results=[];clips.forEach(URL.revokeObjectURL);clips=[];
+try{stream=await navigator.mediaDevices.getUserMedia({video:true,audio:true})}catch{stream=null}ask(0)}
+
+function ask(i,follow,parent){const q=follow||plan.questions[i].q;let secs=0,spoke=false,chunks=[];
+show(2,`${note()}<p><small>Question ${i+1} of ${plan.questions.length}${follow?' · ⚡ CrossFire follow-up':''} · <span id="t">0:00</span></small></p>
+<div class="grid"><div class="tile" id="bot"><div><div class="orb"></div><p>AI Interviewer</p></div></div><div class="tile">${stream?'<video id="cam" autoplay muted playsinline></video>':'Camera off'}</div></div>
+<div class="card"><h2>${esc(q)}</h2><textarea id="ans" rows="5" maxlength="3000" aria-label="Your answer" placeholder="Press Answer and speak, or type here"></textarea>
+<button id="mic">🎙 Answer</button><button id="send">Submit →</button><button class="s" id="again">🔊 Repeat</button><button class="s" id="skip">Skip</button></div>`);
+if(stream)$('#cam').srcObject=stream;
+const say=()=>{const u=new SpeechSynthesisUtterance(q);u.onstart=()=>$('#bot')?.classList.add('talk');u.onend=()=>$('#bot')?.classList.remove('talk');speechSynthesis.cancel();speechSynthesis.speak(u)};say();$('#again').onclick=say;
+timer=setInterval(()=>{if(listening){secs++;$('#t').textContent=Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0')}},1000);
+const halt=()=>new Promise(done=>{stopMic();const m=recorder;if(m&&m.state!='inactive'){m.onstop=()=>{const u=URL.createObjectURL(new Blob(chunks,{type:m.mimeType}));clips.push(u);done(u)};m.stop()}else done()});
+$('#mic').onclick=async e=>{if(listening){stopMic();recorder?.state=='recording'&&recorder.pause();e.target.textContent='🎙 Continue';return}
+ speechSynthesis.cancel();if(!startMic($('#ans')))return;spoke=true;e.target.textContent='⏸ Pause';
+ if(stream&&window.MediaRecorder){if(recorder?.state=='paused')recorder.resume();else{recorder=new MediaRecorder(stream);recorder.ondataavailable=d=>chunks.push(d.data);recorder.start()}}};
+const submit=async skipped=>{const answer=skipped?'':$('#ans').value.trim();if(!skipped&&!answer)return alert('Answer first, or press Skip.');
+ app.querySelectorAll('button').forEach(b=>b.disabled=true);$('#send').textContent='Analysing…';
+ const video=await halt();const g=await grade(q,answer,spoke?secs:0);g.q=q;g.answer=answer;g.video=video;
+ if(!follow){results.push({main:g});if(answer&&g.followup)return ask(i,g.followup,true)}else results[i].follow=g;
+ recorder=null;i+1<plan.questions.length?ask(i+1):finish()};
+$('#send').onclick=()=>submit(false);$('#skip').onclick=()=>{if(follow){results[i].follow={q,answer:'',depth:0,correctness:0,clarity:0,pace:0};halt();recorder=null;i+1<plan.questions.length?ask(i+1):finish()}else submit(true)}}
+
+async function grade(q,answer,secs){const words=answer.split(/\s+/).filter(Boolean),n=words.length;
+const fillers=(answer.match(/\b(um+|uh+|like|basically|actually|you know)\b/gi)||[]).length,wpm=secs>5?Math.round(n/secs*60):0;
+const pace=n?Math.max(0,100-fillers*7-(wpm?Math.min(50,Math.max(0,110-wpm,wpm-160)):0)):0;
+let g={correctness:0,clarity:0,depth:0,weak:[],tip:'You skipped this. Prepare a short answer.'};
+if(n){try{if(offline)throw 0;g=await ai('grade',{role:S.role,level:S.level,question:q,answer})}catch{offline=true;
+ const why=(answer.match(/\b(because|so that|example|result|improved|reduced)\b/gi)||[]).length;
+ const len=Math.min(100,n*1.3);g={correctness:Math.round(len*.6+Math.min(40,why*20)),clarity:Math.round(Math.max(20,len-fillers*5)),depth:Math.min(100,20+why*25),weak:[],tip:n<40?'Say more: give an example and a result.':'Add why you chose that approach and what happened.',followup:/database|sql|mongo/i.test(answer)?'Why did you choose that database?':/team|we /i.test(answer)?'What exactly did you do yourself?':'Can you give a specific example of that?'}}}
+return{...g,pace,wpm,fillers}}
+
+const num=v=>Math.max(0,Math.min(100,+v||0));
+function scores(){const avg=f=>Math.round(results.reduce((t,r)=>t+num(f(r)),0)/results.length);
+const s={c:avg(r=>r.main.correctness),cl:avg(r=>r.main.clarity),d:avg(r=>(r.follow||r.main).depth),p:avg(r=>r.main.pace)};s.all=Math.round(s.c*.4+s.cl*.25+s.d*.25+s.p*.1);return s}
+function history(){try{return JSON.parse(localStorage.cf||'[]')}catch{return[]}}
+function mark(g){let h=esc(g.answer||'(skipped)');(g.weak||[]).forEach(w=>{const k=esc(w.quote);if(k&&h.includes(k))h=h.replace(k,()=>`<mark title="${esc(w.why)}">${k}</mark>`)});return h}
+function block(g){return`<p><b>${esc(g.q)}</b></p><p>${mark(g)}</p>${(g.weak||[]).map(w=>`<small>• “${esc(w.quote)}”: ${esc(w.why)}</small><br>`).join('')}<small>${g.wpm?g.wpm+' words/min · ':''}${g.fillers||0} filler words</small>${g.tip?`<p>💡 ${esc(g.tip)}</p>`:''}${g.better?`<details><summary>Stronger version</summary>${esc(g.better)}</details>`:''}${g.video?`<details><summary>▶ Watch yourself</summary><video controls src="${g.video}"></video><small>Check: eye contact, posture, calm expression.</small></details>`:''}`}
+
+function finish(){stream?.getTracks().forEach(t=>t.stop());const s=scores(),h=history(),last=h.at(-1),mode=offline?'backup':'ai';
+try{localStorage.cf=JSON.stringify([...h,{score:s.all,role:S.role,mode,date:new Date().toLocaleDateString()}].slice(-10))}catch{}
+const verdict=s.all<50?'Revise and retake':s.all<75?'Good start. Practise your weak topics':'Strong. Try Hard difficulty';
+const diff=last&&last.role==S.role&&last.mode==mode?`<p>Last attempt ${num(last.score)}% → now <b>${s.all}%</b> (${s.all>=last.score?'+':''}${s.all-last.score})</p>`:'';
+show(3,`<h1>Your results</h1>${note()}<div class="card" style="text-align:center"><div class="ring" style="--p:${s.all}"><div>${s.all}%</div></div><h2>${verdict}</h2>${diff}</div>
+<div class="card">${[['Correctness (40%)',s.c],['Clarity (25%)',s.cl],['Follow-up depth (25%)',s.d],['Pace and fillers (10%)',s.p]].map(([l,v])=>`<p>${l}: ${v}%</p><div class="bar"><i style="width:${v}%"></i></div>`).join('')}</div>
+${results.map(r=>`<div class="card">${block(r.main)}${r.follow?'<hr><small>⚡ Follow-up</small>'+block(r.follow):''}</div>`).join('')}
+<button id="imp">How to improve →</button><button class="s" id="dl">⬇ Download report</button>`);
+$('#imp').onclick=improve;$('#dl').onclick=()=>{const t=`CrossFire report: ${S.role}\nScore ${s.all}% (${mode} mode)\n\n`+results.flatMap(r=>[r.main,r.follow].filter(Boolean)).map(g=>`Q: ${g.q}\nA: ${g.answer||'(skipped)'}\nTip: ${g.tip||'-'}\n`).join('\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t]));a.download='crossfire-report.txt';a.click()}}
+
+function improve(){const val=r=>num(r.main.correctness)+num(r.main.clarity)+num((r.follow||r.main).depth);
+const weak=[...results].sort((a,b)=>val(a)-val(b)).slice(0,3);
+show(4,`<h1>Fix these three</h1>${weak.map((r,i)=>`<div class="card"><small>Weak spot ${i+1}</small><p><b>${esc(r.main.q)}</b></p><p>${esc(r.main.tip)}</p><p>Practice: say a 60-second answer with one example and one result.</p><textarea rows="3" aria-label="Practice answer" placeholder="Write your improved answer"></textarea></div>`).join('')}
+<button id="re">🔁 Retake same questions</button><button class="s" id="new">New interview</button>`);
+$('#re').onclick=interview;$('#new').onclick=home}
+home();
+</script></body></html>

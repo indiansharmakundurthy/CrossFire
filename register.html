@@ -1,0 +1,7 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="CrossFire: a mock interview that challenges your answers."><title>Register · CrossFire</title><link rel="stylesheet" href="style.css"></head><body><header><a class="logo" href="index.html">🎯 CrossFire</a><nav aria-label="Main"><a href="index.html">Home</a><a href="register.html" class=on>Register</a><a href="app.html">Interview</a><a href="progress.html">Progress</a><a href="about.html">How it works</a></nav></header><main><h1>Create your profile</h1><div class="card"><label for="name">Name</label><input id="name" maxlength="60" autocomplete="name"><label for="college">College</label><input id="college" maxlength="100"><label for="role">Target role</label><input id="role" maxlength="150" placeholder="Java developer intern"><button id="save">Save and continue</button><p><small>Saved only in this browser. No password or online account.</small></p></div></main>
+<script>
+const ids=['name','college','role'],$=i=>document.getElementById(i);
+try{const u=JSON.parse(localStorage.cfUser||'{}');ids.forEach(i=>$(i).value=u[i]||'')}catch{}
+$('save').onclick=()=>{const u={};ids.forEach(i=>u[i]=$(i).value.trim());if(!u.name||!u.role)return alert('Enter your name and target role.');
+try{localStorage.cfUser=JSON.stringify(u)}catch{}location.href='app.html'};
+</script></body></html>

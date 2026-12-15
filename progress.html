@@ -1,0 +1,10 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="CrossFire: a mock interview that challenges your answers."><title>Progress · CrossFire</title><link rel="stylesheet" href="style.css"></head><body><header><a class="logo" href="index.html">🎯 CrossFire</a><nav aria-label="Main"><a href="index.html">Home</a><a href="register.html">Register</a><a href="app.html">Interview</a><a href="progress.html" class=on>Progress</a><a href="about.html">How it works</a></nav></header><main><h1 id="hi">Your progress</h1><div class="grid" id="stats"></div><div id="list"></div><button class="s" id="clear">Clear history</button></main>
+<script>
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let h=[],u={};try{h=JSON.parse(localStorage.cf||'[]');u=JSON.parse(localStorage.cfUser||'{}')}catch{}
+if(u.name)$('hi').textContent=u.name+'’s progress';
+const n=h.map(x=>+x.score||0);
+$('stats').innerHTML=[['Attempts',n.length],['Best',n.length?Math.max(...n)+'%':'–'],['Latest',n.length?n.at(-1)+'%':'–']].map(([l,v])=>`<div class="card"><small>${l}</small><h2>${v}</h2></div>`).join('');
+$('list').innerHTML=h.length?[...h].reverse().map(x=>`<div class="card"><p>${esc(x.role)} · ${+x.score||0}% <small>${esc(x.date)} ${x.mode=='backup'?'(backup mode)':''}</small></p><div class="bar"><i style="width:${+x.score||0}%"></i></div></div>`).join(''):'<div class="card">No attempts yet. <a class="btn" href="app.html">Start one</a></div>';
+$('clear').onclick=()=>{try{localStorage.removeItem('cf')}catch{}location.reload()};
+</script></body></html>
